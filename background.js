@@ -14,10 +14,13 @@ const initializeStorage = async () => {
 	}
 };
 
+const initPromise = initializeStorage();
+
 const toggleMuteSite = async (selectedTab = null) =>
 {
 	try
 	{
+		await initPromise;
 		if (!selectedTab)
 		{
 			const activeTabs = await browser.tabs.query({active: true, currentWindow: true});
