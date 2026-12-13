@@ -4,7 +4,15 @@ const MUTE_TITLE = "Mute Site";
 const UNMUTE_TITLE = "Unmute Site";
 const CUSTOM_MENU_ID = "mute-site";
 
-const mutedDomains = [];
+let mutedDomains = [];
+
+// Load muted domains from persistent storage on startup
+const initializeStorage = async () => {
+	const result = await browser.storage.local.get("mutedDomains");
+	if (result.mutedDomains) {
+		mutedDomains = result.mutedDomains;
+	}
+};
 
 const toggleMuteSite = async (selectedTab = null) =>
 {
@@ -34,9 +42,11 @@ const toggleMuteSite = async (selectedTab = null) =>
 		if (!isSelectedTabMuted && domainIndex == -1) // this domain just got muted, so add it to the list
 		{
 			mutedDomains.push(domainName);
+			await browser.storage.local.set({mutedDomains: mutedDomains});
 		} else if (domainIndex > -1) // it just got unmuted, so remove from the list
 		{
 			mutedDomains.splice(domainIndex, 1);
+			await browser.storage.local.set({mutedDomains: mutedDomains});
 		}
 	} catch (error)
 	{
@@ -63,17 +73,17 @@ const menuCreated = () =>
 	  console.log("Error creating menu item:", browser.runtime.lastError);
 }
 
-// initialize for all tabs
-browser.tabs.query({}).then((tabs) =>
-{
-	for (let tab of tabs)
-	{
-		initializePageAction(tab);
-	}
+// Initialize storage and all tabs
+initializeStorage().then(() => {
+	browser.tabs.query({}).then((tabs) => {
+		for (let tab of tabs) {
+			initializePageAction(tab);
+		}
+	});
 });
 
 // update page action on each tab update
-browser.tabs.onUpdated.addListener((id, changeInfo, tab) =>
+browser.tabs.onUpdated.addListener(async (id, changeInfo, tab) =>
 {
 	initializePageAction(tab);
 
@@ -81,7 +91,9 @@ browser.tabs.onUpdated.addListener((id, changeInfo, tab) =>
 	{
 		// mute domain if it's on muted list
 		const domainName = new URL(tab.url).hostname;
-		if (mutedDomains.includes(domainName))
+		const result = await browser.storage.local.get("mutedDomains");
+		const storedMutedDomains = result.mutedDomains || [];
+		if (storedMutedDomains.includes(domainName))
 		{
 			browser.tabs.update(tab.id, {
 				muted: true
